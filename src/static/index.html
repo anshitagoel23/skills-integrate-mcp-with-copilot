@@ -8,6 +8,15 @@
   </head>
   <body>
     <header>
+      <details id="teacher-menu" class="teacher-menu">
+        <summary aria-label="Teacher account" title="Teacher account">
+          <span aria-hidden="true">👤</span>
+        </summary>
+        <div class="teacher-menu-options">
+          <button id="teacher-login-button" type="button">Teacher login</button>
+          <button id="teacher-logout-button" type="button" hidden>Log out</button>
+        </div>
+      </details>
       <h1>Mergington High School</h1>
       <h2>Extracurricular Activities</h2>
     </header>
@@ -21,7 +30,7 @@
         </div>
       </section>
 
-      <section id="signup-container">
+      <section id="signup-container" hidden>
         <h3>Sign Up for an Activity</h3>
         <form id="signup-form">
           <div class="form-group">
@@ -40,6 +49,25 @@
         <div id="message" class="hidden"></div>
       </section>
     </main>
+
+    <dialog id="teacher-login-dialog" aria-labelledby="teacher-login-title">
+      <form id="teacher-login-form">
+        <h3 id="teacher-login-title">Teacher login</h3>
+        <div class="form-group">
+          <label for="teacher-username">Username:</label>
+          <input id="teacher-username" name="username" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="teacher-password">Password:</label>
+          <input id="teacher-password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+        <p id="teacher-login-error" class="error hidden" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="submit">Log in</button>
+          <button id="teacher-login-cancel" type="button" class="secondary-button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
 
     <footer>
       <p>&copy; 2026 Mergington High School</p>

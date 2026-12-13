@@ -2,7 +2,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitiesList = document.getElementById("activities-list");
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
+  const signupContainer = document.getElementById("signup-container");
   const messageDiv = document.getElementById("message");
+  const teacherMenu = document.getElementById("teacher-menu");
+  const teacherLoginButton = document.getElementById("teacher-login-button");
+  const teacherLogoutButton = document.getElementById("teacher-logout-button");
+  const teacherLoginDialog = document.getElementById("teacher-login-dialog");
+  const teacherLoginForm = document.getElementById("teacher-login-form");
+  const teacherLoginError = document.getElementById("teacher-login-error");
+  let teacherAuthorization = null;
+
+  function encodeBasicCredentials(username, password) {
+    const bytes = new TextEncoder().encode(`${username}:${password}`);
+    let binary = "";
+    bytes.forEach((byte) => {
+      binary += String.fromCharCode(byte);
+    });
+    return `Basic ${btoa(binary)}`;
+  }
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -12,6 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Clear loading message
       activitiesList.innerHTML = "";
+      activitySelect.innerHTML = '<option value="">-- Select an activity --</option>';
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -25,12 +43,18 @@ document.addEventListener("DOMContentLoaded", () => {
         const participantsHTML =
           details.participants.length > 0
             ? `<div class="participants-section">
-              <h5>Participants:</h5>
+              <h5>Registered students:</h5>
               <ul class="participants-list">
                 ${details.participants
                   .map(
-                    (email) =>
-                      `<li><span class="participant-email">${email}</span><button class="delete-btn" data-activity="${name}" data-email="${email}">❌</button></li>`
+                    (email) => `<li>
+                      <span class="participant-email">${email}</span>
+                      ${
+                        teacherAuthorization
+                          ? `<button class="delete-btn" data-activity="${name}" data-email="${email}" aria-label="Unregister ${email} from ${name}">Remove</button>`
+                          : ""
+                      }
+                    </li>`
                   )
                   .join("")}
               </ul>
@@ -57,7 +81,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       // Add event listeners to delete buttons
-      document.querySelectorAll(".delete-btn").forEach((button) => {
+      activitiesList.querySelectorAll(".delete-btn").forEach((button) => {
         button.addEventListener("click", handleUnregister);
       });
     } catch (error) {
@@ -69,7 +93,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Handle unregister functionality
   async function handleUnregister(event) {
-    const button = event.target;
+    const button = event.currentTarget;
     const activity = button.getAttribute("data-activity");
     const email = button.getAttribute("data-email");
 
@@ -80,6 +104,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/unregister?email=${encodeURIComponent(email)}`,
         {
           method: "DELETE",
+          headers: { Authorization: teacherAuthorization },
         }
       );
 
@@ -110,6 +135,62 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  teacherLoginButton.addEventListener("click", () => {
+    teacherMenu.open = false;
+    teacherLoginError.textContent = "";
+    teacherLoginError.classList.add("hidden");
+    teacherLoginDialog.showModal();
+  });
+
+  document
+    .getElementById("teacher-login-cancel")
+    .addEventListener("click", () => teacherLoginDialog.close());
+  teacherLoginDialog.addEventListener("close", () => teacherLoginForm.reset());
+
+  teacherLoginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const formData = new FormData(teacherLoginForm);
+    const authorization = encodeBasicCredentials(
+      formData.get("username"),
+      formData.get("password")
+    );
+    teacherLoginForm.elements.namedItem("password").value = "";
+
+    try {
+      const response = await fetch("/teacher-login", {
+        method: "POST",
+        headers: { Authorization: authorization },
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        teacherLoginError.textContent = result.detail || "Unable to log in";
+        teacherLoginError.classList.remove("hidden");
+        return;
+      }
+
+      teacherAuthorization = authorization;
+      signupContainer.hidden = false;
+      teacherLoginButton.hidden = true;
+      teacherLogoutButton.hidden = false;
+      teacherLoginDialog.close();
+      teacherLoginForm.reset();
+      await fetchActivities();
+    } catch (error) {
+      teacherLoginError.textContent = "Failed to log in. Please try again.";
+      teacherLoginError.classList.remove("hidden");
+      console.error("Error logging in:", error);
+    }
+  });
+
+  teacherLogoutButton.addEventListener("click", () => {
+    teacherAuthorization = null;
+    signupContainer.hidden = true;
+    teacherLoginButton.hidden = false;
+    teacherLogoutButton.hidden = true;
+    teacherMenu.open = false;
+    fetchActivities();
+  });
+
   // Handle form submission
   signupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -124,6 +205,7 @@ document.addEventListener("DOMContentLoaded", () => {
         )}/signup?email=${encodeURIComponent(email)}`,
         {
           method: "POST",
+          headers: { Authorization: teacherAuthorization },
         }
       );
 
